@@ -3,6 +3,8 @@ Bee Happy Software · Native launcher and desktop replicant for Haiku
 
 A free, community-driven, source-available honeycomb launcher for Haiku OS. Free to use, modify and share. Not for resale.
 
+![The Hive Launcher on Haiku with raised hexagonal shortcuts and an empty plus tile](docs/screenshots/hive-launcher.webp)
+
 Start with **TheHiveLauncher-Manual.pdf**. In the app, right-click a tile and open **Help > User manual**. The editable text is in [docs/Manual.md](docs/Manual.md).
 
 ## Build and run
