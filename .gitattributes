@@ -1,0 +1,6 @@
+*.pdf binary
+*.png binary
+*.gif binary
+*.webp binary
+src/BeeFrames.h linguist-generated=true
+tools/IconData.h linguist-generated=true

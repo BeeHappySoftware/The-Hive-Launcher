@@ -1,0 +1,18 @@
+THE HIVE LAUNCHER
+Copyright © 2026 Bee Happy Software.
+All rights reserved except as granted by the Bee Happy Software Free
+Use Licence, version 1.0.
+
+Free to use, study, modify and share without charge, including for
+internal business use. Resale and paid distribution of original or
+modified copies are prohibited without separate written permission.
+
+Keep the original notices and include the full licence when sharing.
+Distributed modifications must be clearly identified and independently
+branded. The Bee Happy Software name, badge, bee mascot, animation and
+application icons are subject to the branding terms in section 6.
+
+Contributors retain copyright in their own contributions. Third-party
+materials remain subject to their respective licences.
+
+This notice summarises the licence. The full terms in LICENSE.txt govern.

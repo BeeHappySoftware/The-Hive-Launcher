@@ -1,0 +1,7 @@
+/TheHiveLauncher
+/HiveIconTool
+/TheHiveLauncher-test
+/TheHiveLauncher.rsrc
+/dist/
+*.o
+__pycache__/
