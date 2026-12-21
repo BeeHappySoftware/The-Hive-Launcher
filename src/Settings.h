@@ -10,7 +10,7 @@ class HiveSettings : public BWindow {
     int tile;
     dock::Range range;
     BMenuField *style, *size, *gradient;
-    BCheckBox* all;
+    BCheckBox *all, *magnify, *highlight;
     static BMenuField* Field(const char* name, const char* label,
         std::initializer_list<const char*> options, int current)
     {
@@ -34,7 +34,8 @@ class HiveSettings : public BWindow {
             size->Menu()->ItemAt(std::clamp(Choice(size),range.low,range.high))->SetMarked(true);
     }
 public:
-    HiveSettings(BMessenger receiver,const dock::Grid& grid,int selected,int base,int finish)
+    HiveSettings(BMessenger receiver,const dock::Grid& grid,int selected,int base,int finish,
+        bool zoomOnHover, bool lightOnHover)
         : BWindow(BRect(80,80,550,415),"The Hive Launcher - Settings",B_MODAL_WINDOW,
             B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS),
           target(receiver), tile(selected)
@@ -49,11 +50,18 @@ public:
         all=new BCheckBox("scope","Apply size and fill to all hexagons",new BMessage(kScope));
         all->SetValue(valid ? B_CONTROL_OFF : B_CONTROL_ON);
         all->SetEnabled(valid);
+        magnify = new BCheckBox("magnify", "Magnify on hover", new BMessage(kChoice));
+        highlight = new BCheckBox("highlight", "Highlight on hover", new BMessage(kChoice));
+        magnify->SetValue(zoomOnHover ? B_CONTROL_ON : B_CONTROL_OFF);
+        highlight->SetValue(lightOnHover ? B_CONTROL_ON : B_CONTROL_OFF);
         auto* ok=new BButton("apply","Apply",new BMessage(kCommit));
         BLayoutBuilder::Group<>(this,B_VERTICAL,10)
             .SetInsets(16)
             .Add(new BStringView("heading","Whole hive"))
             .Add(style)
+            .AddGroup(B_HORIZONTAL,12)
+                .Add(magnify).Add(highlight)
+            .End()
             .Add(new BStringView("tile",valid ? "Selected hexagon" : "All hexagons"))
             .Add(size).Add(gradient).Add(all)
             .Add(new BStringView("hint","Neighbours may differ by up to two size steps."))
@@ -81,6 +89,8 @@ public:
                 change.AddInt32("style",Choice(style));
                 change.AddInt32("preset",Choice(size));
                 change.AddInt32("fill",Choice(gradient));
+                change.AddBool("magnify", magnify->Value() == B_CONTROL_ON);
+                change.AddBool("highlight", highlight->Value() == B_CONTROL_ON);
                 target.SendMessage(&change);
                 PostMessage(B_QUIT_REQUESTED);
                 return;

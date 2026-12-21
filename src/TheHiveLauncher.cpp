@@ -1,6 +1,8 @@
 // The Hive Launcher by Bee Happy Software - native Haiku honeycomb launcher.
 // Build on Haiku: make
 #include "Geometry.h"
+#include "Hover.h"
+#include <MessageRunner.h>
 #include "Version.h"
 #include "SettingsFile.h"
 #include "Layout.h"
@@ -60,6 +62,7 @@
 namespace {
 #include "HelpWindows.h"
 
+constexpr uint32 kHoverTick = 'hHvr';
 constexpr uint32 kAdd = 'hAdd';
 constexpr uint32 kRemove = 'hRem';
 constexpr float kSqrt3 = hex::root3;
@@ -173,6 +176,11 @@ public:
     int sizeIndex = 2;
     hive::Style appearance = hive::Flat;
     int hover = -1;
+    bool fMagnify = true;
+    bool fHighlight = true;
+    bigtime_t fHoverStart = 0;
+    std::unique_ptr<BMessageRunner> fHoverTimer;
+    void SetHover(int index);
 
 private:
     bool fReplica = false;
@@ -193,7 +201,7 @@ private:
     int fDropTarget = -1;
     bool fDragging = false;
     std::vector<std::unique_ptr<BBitmap>> fIcons;
-    void DrawHex(BPoint center, float radius, int colour, int gradient, bool selected, bool drop);
+    void DrawHex(BPoint center, float radius, int colour, int gradient, bool selected, bool drop, bool lit);
     void EnsureIcons();
 public:
     ~HexDockView() override { delete fPanel; delete fFolderPanel; delete fIconPanel; }
@@ -265,7 +273,7 @@ private:
                 break;
             }
             case kSettings:
-                (new HiveSettings(BMessenger(this),slots,selected,sizeIndex,appearance))->Show();
+                (new HiveSettings(BMessenger(this),slots,selected,sizeIndex,appearance,fMagnify,fHighlight))->Show();
                 break;
             case kCommit: {
                 int32 tile, mode, preset, fill;
@@ -275,6 +283,8 @@ private:
                     || message->FindInt32("fill", &fill) != B_OK
                     || (tile != -1 && !Valid(tile)))
                     break;
+                message->FindBool("magnify", &fMagnify);
+                message->FindBool("highlight", &fHighlight);
                 appearance = hive::style(mode, false);
                 dock::applyStyle(slots, sizeIndex, tile, preset, fill);
                 SetIconPixels(hex::sizes[sizeIndex]);
@@ -482,6 +492,8 @@ void HexDockView::Save()
 void HexDockView::StoreState(BMessage& settings) const
 {
     // Older HexDock builds read this flag instead of the three-way style.
+    settings.AddBool("magnify", fMagnify);
+    settings.AddBool("highlight", fHighlight);
     settings.AddBool("raised", appearance != hive::Flat);
     settings.AddInt32("appearance", appearance);
     settings.AddBool("emptyGrid", slots.empty());
@@ -517,6 +529,8 @@ void HexDockView::Restore()
 void HexDockView::ApplyState(const BMessage& settings)
 {
 
+    settings.FindBool("magnify", &fMagnify);
+    settings.FindBool("highlight", &fHighlight);
     bool legacyRaised = false;
     int32 mode = -1;
     settings.FindBool("raised", &legacyRaised);
@@ -582,7 +596,7 @@ BPoint HexDockView::Center(const Slot& s, float pitch, const dock::Bounds& box) 
     return BPoint(Bounds().Width() / 2.0f + x, Bounds().Height() / 2.0f + y);
 }
 
-void HexDockView::DrawHex(BPoint center, float radius, int colour, int gradient, bool active, bool drop)
+void HexDockView::DrawHex(BPoint center, float radius, int colour, int gradient, bool active, bool drop, bool lit)
 {
     BPoint pts[6];
     for (int i = 0; i < 6; ++i) {
@@ -645,6 +659,17 @@ void HexDockView::DrawHex(BPoint center, float radius, int colour, int gradient,
             FillPolygon(face, 4);
         }
     }
+    if (lit) {
+        // A dark keyline keeps the honey-coloured rim visible on pale tiles.
+        SetPenSize(4);
+        SetHighColor(78, 53, 13);
+        StrokePolygon(pts, 6, true);
+        SetPenSize(2);
+        SetHighColor(255, 196, 57);
+        StrokePolygon(pts, 6, true);
+        SetPenSize(1);
+        return;
+    }
     SetPenSize(active ? 2 : 1);
     SetHighColor(active ? rgb_color{23,150,219,255} : rgb_color{101,111,120,255});
     StrokePolygon(pts, 6, true);
@@ -684,17 +709,22 @@ void HexDockView::Draw(BRect)
     EnsureIcons();
     const float scale = LayoutScale();
     const float pitch = hex::pitch(hex::sizes[dock::largest(slots,sizeIndex)]) * scale;
-    for (size_t i = 0; i < slots.size(); ++i) {
+    const int hot = !fDragging && Valid(hover) ? hover : -1;
+    const float progress = fHoverTimer ? hive::hoverProgress(system_time()-fHoverStart) : 1.0f;
+    for (size_t pass = 0; pass < slots.size(); ++pass) {
+        size_t i = hive::paintIndex(pass, slots.size(), static_cast<size_t>(hot));
+        bool over = static_cast<int>(i) == hot;
         BPoint c = Center(slots[i], pitch, box);
-        float pixels=hex::sizes[dock::indexOf(slots[i],sizeIndex)];
-        const float side=pixels*scale;
-        const float radius=hex::radius(pixels)*scale;
+        float pixels = hex::sizes[dock::indexOf(slots[i],sizeIndex)];
+        auto painted = hive::hoverSize(pixels, scale, over && fMagnify ? progress : 0);
+        const float side = painted.side;
+        const float radius = painted.radius;
         bool occupied = !slots[i].path.empty();
         int colour = dock::background(slots[i]);
         DrawHex(c, radius, colour, slots[i].gradient, selected == static_cast<int>(i),
-            fDragging && fDropTarget == static_cast<int>(i));
+            fDragging && fDropTarget == static_cast<int>(i), over && fHighlight);
         if (!occupied || !fIcons[i]) {
-            float arm = std::min(6.0f, side / 4);
+            float arm = std::min(6.0f, pixels * scale / 4) * (over && fMagnify ? 1.0f + 0.2f * progress : 1.0f);
             SetHighColor(dock::light(colour) ? RGB(0x273440) : RGB(0xffffff));
             if (occupied && slots[i].colour < 0) SetHighColor(255, 210, 80);
             SetPenSize(2);
@@ -734,6 +764,7 @@ void HexDockView::MouseDown(BPoint where)
     selected = Hit(where);
     Invalidate();
     if ((buttons & B_SECONDARY_MOUSE_BUTTON) != 0) {
+        SetHover(-1);
         BPopUpMenu* menu = new BPopUpMenu("The Hive Launcher options", false, false);
         BMenu* actions = new BMenu("Shortcuts");
         actions->AddItem(new BMenuItem("Add application or file...", new BMessage(kAdd)));
@@ -814,17 +845,31 @@ void HexDockView::MouseDown(BPoint where)
     if (selected >= 0) SetMouseEventMask(B_POINTER_EVENTS, B_LOCK_WINDOW_FOCUS);
 }
 
-void HexDockView::MouseMoved(BPoint where, uint32, const BMessage*)
+void HexDockView::SetHover(int index)
+{
+    if (hover == index) return;
+    fHoverTimer.reset();
+    hover = index;
+    SetToolTip(index < 0 ? nullptr : slots[index].path.empty()
+        ? "Add application or file" : slots[index].path.c_str());
+    if (index >= 0 && fMagnify) {
+        fHoverStart = system_time();
+        BMessage tick(kHoverTick);
+        // Target this view. Tracker owns the host window in replicant mode.
+        fHoverTimer.reset(new BMessageRunner(BMessenger(this), &tick, 16667, 7));
+        if (fHoverTimer->InitCheck() != B_OK) fHoverTimer.reset();
+    }
+    Invalidate();
+}
+
+void HexDockView::MouseMoved(BPoint where, uint32 transit, const BMessage* drag)
 {
     if (fPressed < 0) {
-        int hit = Hit(where);
-        if (hover != hit) {
-            hover = hit;
-            SetToolTip(hit < 0 ? nullptr : slots[hit].path.empty()
-                ? "Add application or file" : slots[hit].path.c_str());
-        }
+        SetHover(drag || transit == B_EXITED_VIEW || transit == B_OUTSIDE_VIEW
+            ? -1 : Hit(where));
         return;
     }
+    SetHover(-1);
     if (!fDragging && std::hypot(where.x-fMouseDown.x, where.y-fMouseDown.y) > 7.0f
         && !slots[fPressed].path.empty())
         fDragging = true;
@@ -849,6 +894,7 @@ void HexDockView::MouseUp(BPoint where)
         if (slots[pressed].path.empty()) BeginAdd(pressed);
         else LaunchSlot(pressed);
     }
+    SetHover(released);
     Invalidate();
 }
 
@@ -878,15 +924,22 @@ void HexDockView::SetIconPixels(float value)
 }
 void HexDockView::ClearIconCache()
 {
-    hover = -1;
-    SetToolTip(static_cast<const char*>(nullptr));
+    SetHover(-1);
     fIcons.clear();
     Invalidate();
 }
 
-void HexDockView::FrameResized(float, float) { Invalidate(); }
+void HexDockView::FrameResized(float, float) { SetHover(-1); Invalidate(); }
 void HexDockView::MessageReceived(BMessage* message)
 {
+    if (message->what == kHoverTick) {
+        if (fHoverTimer) {
+            if (system_time() - fHoverStart >= hive::hoverDuration)
+                fHoverTimer.reset();
+            Invalidate();
+        }
+        return;
+    }
     if (message->what == B_MOUSE_WHEEL_CHANGED) {
         float dy = 0;
         if (message->FindFloat("be:wheel_delta_y", &dy) == B_OK) {

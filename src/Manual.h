@@ -1,6 +1,6 @@
 #pragma once
 static constexpr char kManualText[] = R"HIVE(The Hive Launcher
-Bee Happy Software   /   Version 0.1.14   /   Haiku OS
+Bee Happy Software   /   Version 0.1.15   /   Haiku OS
 
 1 | The Hive Launcher
 Your first shortcut in three clicks
@@ -9,7 +9,7 @@ Open the launcher
 If you installed the package, choose The Hive Launcher from Deskbar’s Applications menu. Building from source? See page 5. A fresh hive has seven empty tiles. If you used HexDock before, you may see your existing shortcuts instead.
 
 Add an application or file
-Click a + tile, select an application or document and confirm your choice. Click its new icon to open it. Hover over the tile to check the full path. Right-click any tile to see the other commands.
+Click a + tile, select an application or document and confirm your choice. Click its new icon to open it. Hover to magnify the tile, highlight its edge and see its path. Right-click and open Settings to turn Magnify on hover or Highlight on hover off for the whole hive. Click Apply.
 
 Add a folder
 Right-click an empty tile and choose Shortcuts > Add folder. Open the folder’s parent, select the folder and click Add folder. Click the new shortcut to open it in Tracker. If the chosen tile is full, the launcher uses another free tile or adds one.
