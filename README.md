@@ -1,4 +1,4 @@
-# The Hive Launcher 0.1.15
+# The Hive Launcher 0.1.16
 Bee Happy Software · Native launcher and desktop replicant for Haiku
 
 A free, community-driven, source-available honeycomb launcher for Haiku OS. Free to use, modify and share. Not for resale.
@@ -21,7 +21,7 @@ The first command builds the application and embeds both icon sizes. The optiona
 
 ## Build an HPKG
 
-Run `make hpkg` or `bash make-hpkg.sh` on Haiku. On x86_64, look for `dist/thehivelauncher-0.1.15-1-x86_64.hpkg`. A new build replaces the same output filename. Use `REVISION=2 make hpkg` to change the revision. The script does not install the package.
+Run `make hpkg` or `bash make-hpkg.sh` on Haiku. On x86_64, look for `dist/thehivelauncher-0.1.16-1-x86_64.hpkg`. A new build replaces the same output filename. Use `REVISION=2 make hpkg` to change the revision. The script does not install the package.
 
 ## Upgrade safely
 
@@ -29,7 +29,7 @@ Back up the HexDock settings and custom images first. See manual page 5. Close t
 
 ## Release notes
 
-Hover over a tile for a brief magnification and a honey-gold outline. Both options are enabled by default. Right-click > Settings lets you turn either effect off independently. Hovering leaves the layout and click areas unchanged.
+Press a shortcut to spin its icon once. Dragging stops the spin and shows the moving icon over a green target. Drop files, folders or applications from Tracker onto a tile to add shortcuts. Hovering magnifies the tile and adds a honey-gold outline. All three options are enabled by default. Right-click > Settings lets you turn each effect off independently. Hovering leaves the layout and click areas unchanged.
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for source structure, test coverage, documentation updates and release checks. Native build and Tracker behaviour still require verification on Haiku.
 

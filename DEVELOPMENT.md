@@ -30,7 +30,7 @@ Save flattens the message in memory and writes a temporary file next to the dest
 2. Edit docs/Manual.md. Keep one page per top-level heading, a subtitle and four subsections per page. The five illustration positions follow the existing page order.
 3. Run `python3 docs/build_manual.py` with ReportLab, Pillow with WebP support and DejaVu Sans installed. Set HIVE_FONTS to the directory containing DejaVuSans.ttf and DejaVuSans-Bold.ttf if needed. Check the PDF visually. Commit both TheHiveLauncher-Manual.pdf and src/Manual.h. Ordinary builds use the generated files directly.
 4. Keep src/BeeFrames.h and tools/IconData.h with the original artwork in branding/. These headers hold compressed animation frames and indexed-icon input pixels. Replacing the artwork alone does not regenerate them.
-5. Run `make test`. The eleven portable programs cover hover geometry and drawing order, animation decoding, colours, geometry, custom icons, last-tile protection, layout, perspective, compact frames, failed settings writes and all 15,625 combinations of six neighbours.
+5. Run `make test`. The thirteen portable programs cover drag release decisions, spin timing and alignment, hover geometry and drawing order, animation decoding, colours, geometry, custom icons, last-tile protection, layout, perspective, compact frames, failed settings writes and all 15,625 combinations of six neighbours.
 6. On Haiku run `make clean`, `make`, `make check` and `make hpkg`. The packaging script uses an isolated build directory. Its primary target is native x86_64. It excludes gcc2 hybrid builds. Inspect the metadata, dependencies and Deskbar link on the target machine. The package includes the root LICENSE.txt and COPYRIGHT.txt. Review both before distribution.
 
 ## Native acceptance checks
@@ -44,3 +44,7 @@ Save flattens the message in memory and writes a temporary file next to the dest
 ## Hover checks
 
 Only the painted tile grows. Hit testing uses the original shape, and the hovered tile draws last. Test leaving the view quickly, opening the context menu, hovering over an empty tile, swapping shortcuts and moving over the replicant handle. Check both switches independently after restarting. The short message timer belongs to the view and leaves Tracker's pulse rate unchanged.
+
+Test Spin on press with a folder and a rectangular custom icon. Verify a quick click launches once, dragging cancels rotation, and empty tiles and secondary clicks stay still. Disable the effect and verify the choice after reopening both the window and desktop copy.
+
+Test slow and fast swaps, drag back to cancel, release outside, and drop multiple Tracker items onto empty and occupied tiles. Check both setup and desktop modes. Tracker drops must not replace existing shortcuts or consume the file picker target.

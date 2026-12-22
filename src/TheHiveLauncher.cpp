@@ -2,6 +2,8 @@
 // Build on Haiku: make
 #include "Geometry.h"
 #include "Hover.h"
+#include "Spin.h"
+#include "Drag.h"
 #include <MessageRunner.h>
 #include "Version.h"
 #include "SettingsFile.h"
@@ -62,6 +64,7 @@
 namespace {
 #include "HelpWindows.h"
 
+constexpr uint32 kSpinTick = 'hSpn';
 constexpr uint32 kHoverTick = 'hHvr';
 constexpr uint32 kAdd = 'hAdd';
 constexpr uint32 kRemove = 'hRem';
@@ -178,6 +181,12 @@ public:
     int hover = -1;
     bool fMagnify = true;
     bool fHighlight = true;
+    bool fSpinOnPress = true;
+    int fSpinning = -1;
+    bigtime_t fSpinStart = 0;
+    std::unique_ptr<BMessageRunner> fSpinTimer;
+    void StartSpin(int index);
+    void StopSpin();
     bigtime_t fHoverStart = 0;
     std::unique_ptr<BMessageRunner> fHoverTimer;
     void SetHover(int index);
@@ -197,6 +206,7 @@ private:
     void StoreState(BMessage& settings) const;
     void ApplyState(const BMessage& settings);
     BPoint fMouseDown;
+    BPoint fDragPoint;
     int fPressed = -1;
     int fDropTarget = -1;
     bool fDragging = false;
@@ -273,7 +283,7 @@ private:
                 break;
             }
             case kSettings:
-                (new HiveSettings(BMessenger(this),slots,selected,sizeIndex,appearance,fMagnify,fHighlight))->Show();
+                (new HiveSettings(BMessenger(this),slots,selected,sizeIndex,appearance,fMagnify,fHighlight,fSpinOnPress))->Show();
                 break;
             case kCommit: {
                 int32 tile, mode, preset, fill;
@@ -285,6 +295,7 @@ private:
                     break;
                 message->FindBool("magnify", &fMagnify);
                 message->FindBool("highlight", &fHighlight);
+                message->FindBool("spinOnPress", &fSpinOnPress);
                 appearance = hive::style(mode, false);
                 dock::applyStyle(slots, sizeIndex, tile, preset, fill);
                 SetIconPixels(hex::sizes[sizeIndex]);
@@ -320,7 +331,24 @@ private:
                     Save();
                 }
                 break;
+            case B_SIMPLE_DATA:
             case B_REFS_RECEIVED: {
+                // Tracker sends screen coordinates. File panels have their
+                // own pending target and must not redirect a Tracker drop.
+                const bool dropped = message->WasDropped();
+                if (message->what == B_SIMPLE_DATA && !dropped) {
+                    BView::MessageReceived(message);
+                    return;
+                }
+                int preferred = fPendingSlot;
+                if (dropped) {
+                    BPoint point = message->DropPoint();
+                    ConvertFromScreen(&point);
+                    preferred = Hit(point);
+                    fDropTarget = -1;
+                    Invalidate();
+                    if (preferred < 0) return;
+                }
                 entry_ref ref;
                 int index = 0;
                 bool changed = false;
@@ -329,7 +357,7 @@ private:
                     BPath path;
                     if (entry.GetPath(&path) != B_OK)
                         continue;
-                    int target = fPendingSlot;
+                    int target = preferred;
                     if (!Valid(target) || !slots[target].path.empty())
                         target = FirstEmpty();
                     if (target < 0) {
@@ -339,7 +367,8 @@ private:
                     }
                     slots[target].path = path.Path();
                     selected = target;
-                    fPendingSlot = -1;
+                    preferred = -1;
+                    if (!dropped) fPendingSlot = -1;
                     changed = true;
                 }
                 if (changed) {
@@ -494,6 +523,7 @@ void HexDockView::StoreState(BMessage& settings) const
     // Older HexDock builds read this flag instead of the three-way style.
     settings.AddBool("magnify", fMagnify);
     settings.AddBool("highlight", fHighlight);
+    settings.AddBool("spinOnPress", fSpinOnPress);
     settings.AddBool("raised", appearance != hive::Flat);
     settings.AddInt32("appearance", appearance);
     settings.AddBool("emptyGrid", slots.empty());
@@ -531,6 +561,7 @@ void HexDockView::ApplyState(const BMessage& settings)
 
     settings.FindBool("magnify", &fMagnify);
     settings.FindBool("highlight", &fHighlight);
+    settings.FindBool("spinOnPress", &fSpinOnPress);
     bool legacyRaised = false;
     int32 mode = -1;
     settings.FindBool("raised", &legacyRaised);
@@ -722,7 +753,7 @@ void HexDockView::Draw(BRect)
         bool occupied = !slots[i].path.empty();
         int colour = dock::background(slots[i]);
         DrawHex(c, radius, colour, slots[i].gradient, selected == static_cast<int>(i),
-            fDragging && fDropTarget == static_cast<int>(i), over && fHighlight);
+            fDropTarget == static_cast<int>(i), over && fHighlight);
         if (!occupied || !fIcons[i]) {
             float arm = std::min(6.0f, pixels * scale / 4) * (over && fMagnify ? 1.0f + 0.2f * progress : 1.0f);
             SetHighColor(dock::light(colour) ? RGB(0x273440) : RGB(0xffffff));
@@ -733,12 +764,35 @@ void HexDockView::Draw(BRect)
             SetPenSize(1);
             continue;
         }
+        if (fDragging && fPressed == static_cast<int>(i)) continue;
         BRect src = fIcons[i]->Bounds();
         auto size = dock::fitIcon(src.Width()+1, src.Height()+1, side);
         float w = std::round(size.width)-1, h = std::round(size.height)-1;
         float left = std::round(c.x-w/2), top = std::round(c.y-h/2);
         SetDrawingMode(B_OP_ALPHA);
-        DrawBitmap(fIcons[i].get(), src, BRect(left, top, left+w, top+h));
+        if (static_cast<int>(i) == fSpinning) {
+            const double angle = hive::spinAngle(system_time() - fSpinStart);
+            auto pivot = hive::spinCentre(left+w/2, top+h/2, angle);
+            BRect destination(0, 0, w, h);
+            destination.OffsetTo(pivot.x-w/2, pivot.y-h/2);
+            PushState();
+            RotateBy(angle);
+            DrawBitmap(fIcons[i].get(), src, destination);
+            PopState();
+        } else {
+            DrawBitmap(fIcons[i].get(), src, BRect(left, top, left+w, top+h));
+        }
+        SetDrawingMode(B_OP_COPY);
+    }
+    if (fDragging && Valid(fPressed) && fIcons[fPressed]) {
+        auto* bitmap = fIcons[fPressed].get();
+        BRect src = bitmap->Bounds();
+        float pixels = hex::sizes[dock::indexOf(slots[fPressed],sizeIndex)];
+        auto size = dock::fitIcon(src.Width()+1, src.Height()+1, pixels*scale);
+        BRect ghost(0,0,size.width-1,size.height-1);
+        ghost.OffsetTo(fDragPoint.x-ghost.Width()/2, fDragPoint.y-ghost.Height()/2);
+        SetDrawingMode(B_OP_ALPHA);
+        DrawBitmap(bitmap,src,ghost);
         SetDrawingMode(B_OP_COPY);
     }
 }
@@ -756,8 +810,30 @@ int HexDockView::Hit(BPoint p) const
     return -1;
 }
 
+void HexDockView::StopSpin()
+{
+    if (fSpinning < 0) return;
+    fSpinTimer.reset();
+    fSpinning = -1;
+    Invalidate();
+}
+
+void HexDockView::StartSpin(int index)
+{
+    if (!fSpinOnPress || !Valid(index) || slots[index].path.empty()) return;
+    fSpinning = index;
+    fSpinStart = system_time();
+    BMessage tick(kSpinTick);
+    // A finite timer belongs only to this view, including inside Tracker.
+    fSpinTimer.reset(new BMessageRunner(BMessenger(this), &tick, 16667, 21));
+    if (fSpinTimer->InitCheck() != B_OK) StopSpin();
+}
+
 void HexDockView::MouseDown(BPoint where)
 {
+    StopSpin();
+    fPressed = fDropTarget = -1;
+    fDragging = false;
     BMessage* current = Window()->CurrentMessage();
     int32 buttons = 0;
     if (current) current->FindInt32("buttons", &buttons);
@@ -838,6 +914,7 @@ void HexDockView::MouseDown(BPoint where)
         menu->Go(where, true, true, true);
         return;
     }
+    if (buttons & B_PRIMARY_MOUSE_BUTTON) StartSpin(selected);
     fPressed = selected;
     fMouseDown = where;
     fDragging = false;
@@ -864,35 +941,49 @@ void HexDockView::SetHover(int index)
 
 void HexDockView::MouseMoved(BPoint where, uint32 transit, const BMessage* drag)
 {
-    if (fPressed < 0) {
-        SetHover(drag || transit == B_EXITED_VIEW || transit == B_OUTSIDE_VIEW
-            ? -1 : Hit(where));
+    const bool outside = transit == B_EXITED_VIEW || transit == B_OUTSIDE_VIEW;
+    const int hit = outside ? -1 : Hit(where);
+    if (!Valid(fPressed)) {
+        const int target = drag && drag->HasRef("refs") ? hit : -1;
+        if (target != fDropTarget) {
+            fDropTarget = target;
+            Invalidate();
+        }
+        SetHover(drag ? -1 : hit);
         return;
     }
-    SetHover(-1);
-    if (!fDragging && std::hypot(where.x-fMouseDown.x, where.y-fMouseDown.y) > 7.0f
-        && !slots[fPressed].path.empty())
+    if (!fDragging && !slots[fPressed].path.empty()
+        && hive::moved(where.x-fMouseDown.x, where.y-fMouseDown.y)) {
         fDragging = true;
+        StopSpin();
+        SetHover(-1);
+    }
     if (fDragging) {
-        int hit = Hit(where);
-        if (hit != fDropTarget) { fDropTarget = hit; Invalidate(); }
+        fDragPoint = where;
+        fDropTarget = hit;
+        Invalidate();
     }
 }
 
 void HexDockView::MouseUp(BPoint where)
 {
     int pressed = fPressed;
-    fPressed = -1;
-    if (pressed < 0) return;
     int released = Hit(where);
-    if (fDragging) {
-        if (released >= 0 && pressed != released)
-            SwapSlots(pressed, released);
-        fDragging = false;
-        fDropTarget = -1;
-    } else if (pressed == released) {
-        if (slots[pressed].path.empty()) BeginAdd(pressed);
-        else LaunchSlot(pressed);
+    bool dragged = fDragging;
+    fPressed = fDropTarget = -1;
+    fDragging = false;
+    if (!Valid(pressed)) {
+        Invalidate();
+        return;
+    }
+    bool occupied = !slots[pressed].path.empty();
+    auto action = hive::releaseAction(pressed, released, occupied, dragged);
+    if (action != hive::Release::Activate) StopSpin();
+    if (action == hive::Release::Transfer)
+        SwapSlots(pressed, released);
+    else if (action == hive::Release::Activate) {
+        if (occupied) LaunchSlot(pressed);
+        else BeginAdd(pressed);
     }
     SetHover(released);
     Invalidate();
@@ -924,6 +1015,7 @@ void HexDockView::SetIconPixels(float value)
 }
 void HexDockView::ClearIconCache()
 {
+    StopSpin();
     SetHover(-1);
     fIcons.clear();
     Invalidate();
@@ -932,6 +1024,13 @@ void HexDockView::ClearIconCache()
 void HexDockView::FrameResized(float, float) { SetHover(-1); Invalidate(); }
 void HexDockView::MessageReceived(BMessage* message)
 {
+    if (message->what == kSpinTick) {
+        if (fSpinning >= 0) {
+            if (system_time() - fSpinStart >= hive::spinDuration) StopSpin();
+            else Invalidate();
+        }
+        return;
+    }
     if (message->what == kHoverTick) {
         if (fHoverTimer) {
             if (system_time() - fHoverStart >= hive::hoverDuration)

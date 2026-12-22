@@ -1,6 +1,6 @@
 #pragma once
 static constexpr char kManualText[] = R"HIVE(The Hive Launcher
-Bee Happy Software   /   Version 0.1.15   /   Haiku OS
+Bee Happy Software   /   Version 0.1.16   /   Haiku OS
 
 1 | The Hive Launcher
 Your first shortcut in three clicks
@@ -9,7 +9,7 @@ Open the launcher
 If you installed the package, choose The Hive Launcher from Deskbar’s Applications menu. Building from source? See page 5. A fresh hive has seven empty tiles. If you used HexDock before, you may see your existing shortcuts instead.
 
 Add an application or file
-Click a + tile, select an application or document and confirm your choice. Click its new icon to open it. Hover to magnify the tile, highlight its edge and see its path. Right-click and open Settings to turn Magnify on hover or Highlight on hover off for the whole hive. Click Apply.
+Click a + tile, select an application or document and confirm your choice. Click its new icon to open it. Hover to magnify the tile, highlight its edge and see its path. Press a shortcut to spin its icon once. Dragging stops the spin. Right-click and open Settings to change Spin on press, Magnify on hover or Highlight on hover. Click Apply.
 
 Add a folder
 Right-click an empty tile and choose Shortcuts > Add folder. Open the folder’s parent, select the folder and click Add folder. Click the new shortcut to open it in Tracker. If the chosen tile is full, the launcher uses another free tile or adds one.
@@ -21,7 +21,7 @@ Page 2 covers moving and removing shortcuts. Page 3 covers colour, gradients and
 The shortcut moves. The tile keeps its appearance.
 
 Move or swap
-Press and drag an occupied tile onto an empty hexagon. Release to move the shortcut. Drop it on another shortcut to swap the two. Custom icons travel with shortcuts. Tile colours, fills and sizes stay where you set them.
+Drag a shortcut to a green target. Release over + to move or over another shortcut to swap. Release outside to cancel. Custom icons travel with shortcuts. Tile colours and sizes stay put. You can also drop files, folders or apps from Tracker onto a tile. Occupied targets use a free or new tile.
 
 Add a hexagon
 Right-click the tile you want to build from and choose Add hexagon. Choose one of the six sides shown above. Occupied sides are dimmed. To fill a hole, start at a neighbouring tile and choose the side that faces the gap.
