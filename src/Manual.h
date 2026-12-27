@@ -1,6 +1,6 @@
 #pragma once
 static constexpr char kManualText[] = R"HIVE(The Hive Launcher
-Bee Happy Software   /   Version 0.1.17   /   Haiku OS
+Bee Happy Software   /   Version 0.1.18   /   Haiku OS
 
 1 | The Hive Launcher
 Your first shortcut in three clicks
@@ -9,7 +9,7 @@ Open the launcher
 If you installed the package, choose The Hive Launcher from Deskbar’s Applications menu. Building from source? See page 5. A fresh hive has seven empty tiles. If you used HexDock before, you may see your existing shortcuts instead.
 
 Add an application or file
-Click a + tile, select an application or document and confirm your choice. Click its new icon to open it. Hover to see the shortcut name above its full path, even with magnification and highlighting off. Press a shortcut to spin its icon once. Dragging stops the spin. Right-click and open Settings to change Spin on press, Magnify on hover or Highlight on hover. Click Apply.
+Click a + tile, select an application or document and confirm your choice. Click its new icon to open it. Hover to see only the shortcut name, even with magnification and highlighting off. Press a shortcut to spin its icon once. Dragging stops the spin. Right-click and open Settings to change Spin on press, Magnify on hover or Highlight on hover. Click Apply.
 
 Add a folder
 Right-click an empty tile and choose Shortcuts > Add folder. Open the folder’s parent, select the folder and click Add folder. Click the new shortcut to open it in Tracker. If the chosen tile is full, the launcher uses another free tile or adds one.
@@ -75,5 +75,5 @@ Restore a saved layout
 Close the setup window before restoring its file. For a desktop copy, keep the existing replicant in place. Restore its matching settings file under its original name before your next login. A newly created copy gets a different identifier.
 
 Repair a missing shortcut or icon
-Hover over the tile to check its target. If the file moved, clear the shortcut and add it again. A dash indicates an unavailable icon. If a custom image moved, choose it again or restore the Tracker icon. For the version number, open Help > About The Hive Launcher.
+Hover over the tile to check the shortcut name. If the file moved, clear the shortcut and add it again. A dash indicates an unavailable icon. If a custom image moved, choose it again or restore the Tracker icon. For the version number, open Help > About The Hive Launcher.
 )HIVE";

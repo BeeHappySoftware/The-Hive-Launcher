@@ -9,7 +9,7 @@ inline std::string shortcutTip(const std::string& path)
     const auto end = path.find_last_not_of('/');
     if (end == std::string::npos) return "/";
     const auto slash = path.rfind('/', end);
-    if (slash == std::string::npos) return path;
-    return path.substr(slash + 1, end - slash) + "\n" + path;
+    const auto start = slash == std::string::npos ? 0 : slash + 1;
+    return path.substr(start, end - start + 1);
 }
 }
