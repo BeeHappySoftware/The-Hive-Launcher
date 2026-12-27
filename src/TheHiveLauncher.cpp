@@ -2,6 +2,7 @@
 // Build on Haiku: make
 #include "Geometry.h"
 #include "Hover.h"
+#include "ShortcutTitle.h"
 #include "Spin.h"
 #include "Drag.h"
 #include <MessageRunner.h>
@@ -179,6 +180,7 @@ public:
     int sizeIndex = 2;
     hive::Style appearance = hive::Flat;
     int hover = -1;
+    std::string fHoverTip;
     bool fMagnify = true;
     bool fHighlight = true;
     bool fSpinOnPress = true;
@@ -927,8 +929,8 @@ void HexDockView::SetHover(int index)
     if (hover == index) return;
     fHoverTimer.reset();
     hover = index;
-    SetToolTip(index < 0 ? nullptr : slots[index].path.empty()
-        ? "Add application or file" : slots[index].path.c_str());
+    fHoverTip = index < 0 ? std::string() : hive::shortcutTip(slots[index].path);
+    SetToolTip(index < 0 ? nullptr : fHoverTip.c_str());
     if (index >= 0 && fMagnify) {
         fHoverStart = system_time();
         BMessage tick(kHoverTick);

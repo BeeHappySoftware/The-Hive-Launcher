@@ -1,2 +1,2 @@
 #pragma once
-#define HIVE_VERSION "0.1.16"
+#define HIVE_VERSION "0.1.17"
